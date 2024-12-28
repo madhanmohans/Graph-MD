@@ -50,7 +50,7 @@ export function GraphView({
     // Create container for all elements
     const container = svg.append("g");
 
-    // Create the simulation
+    // Create the simulation with gentler forces
     const simulation = d3
       .forceSimulation(nodes as any)
       .force(
@@ -58,11 +58,43 @@ export function GraphView({
         d3
           .forceLink(connections)
           .id((d: any) => d.id)
-          .distance(100)
+          .distance(150) // Increased distance between connected nodes
+          .strength(0.5) // Reduced link strength for looser connections
       )
-      .force("charge", d3.forceManyBody().strength(-300))
-      .force("center", d3.forceCenter(width / 2, height / 2))
-      .force("collision", d3.forceCollide().radius(30));
+      .force(
+        "charge", 
+        d3.forceManyBody()
+          .strength((d: any) => {
+            // Connected nodes have weaker repulsion
+            const isConnected = connections.some(
+              (c: any) => c.source === d.id || c.target === d.id
+            );
+            return isConnected ? -100 : -50;
+          })
+          .distanceMax(300) // Limit repulsion range
+      )
+      .force(
+        "center", 
+        d3.forceCenter(width / 2, height / 2)
+          .strength(0.05) // Gentle centering force
+      )
+      .force(
+        "collision", 
+        d3.forceCollide()
+          .radius(40)
+          .strength(0.7) // Softer collisions
+      )
+      .force(
+        "bounds",
+        () => {
+          nodes.forEach((node: any) => {
+            node.x = Math.max(40, Math.min(width - 40, node.x || width/2));
+            node.y = Math.max(40, Math.min(height - 40, node.y || height/2));
+          });
+        }
+      )
+      .alphaDecay(0.01) // Slower decay for smoother transitions
+      .velocityDecay(0.3); // Lower friction for smoother movement
 
     simulationRef.current = simulation;
 
@@ -137,15 +169,22 @@ export function GraphView({
       }
     }
 
-    // Update positions on simulation tick
+    // Update positions on simulation tick with smooth transitions
     simulation.on("tick", () => {
       link
+        .transition()
+        .duration(50)
+        .ease(d3.easeLinear)
         .attr("x1", (d: any) => d.source.x)
         .attr("y1", (d: any) => d.source.y)
         .attr("x2", (d: any) => d.target.x)
         .attr("y2", (d: any) => d.target.y);
 
-      node.attr("transform", (d: any) => `translate(${d.x},${d.y})`);
+      node
+        .transition()
+        .duration(50)
+        .ease(d3.easeLinear)
+        .attr("transform", (d: any) => `translate(${d.x},${d.y})`);
 
       if (connectingFrom) {
         const sourceNode = nodes.find((n) => n.id === connectingFrom);
