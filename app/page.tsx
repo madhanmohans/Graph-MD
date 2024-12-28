@@ -1,10 +1,9 @@
 "use client";
 
+import { GraphView } from "@/components/GraphView";
+import { MarkdownViewer } from "@/components/MarkdownViewer";
 import { useState } from "react";
-import { type MarkdownNode, type Connection } from "./types";
-import { GraphView } from "@/components/graph-view";
-import { MarkdownViewer } from "@/components/markdown-viewer";
-
+import { type Connection, type MarkdownNode } from "./types";
 const initialNodes: MarkdownNode[] = [
   {
     id: "react-hooks",
