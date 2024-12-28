@@ -1,101 +1,131 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
+import { type MarkdownNode, type Connection } from "./types";
+import { GraphView } from "@/components/graph-view";
+import { MarkdownViewer } from "@/components/markdown-viewer";
+
+const initialNodes: MarkdownNode[] = [
+  {
+    id: "react-hooks",
+    label: "React Hooks",
+    content:
+      '# React Hooks\n\nHooks are functions that let you "hook into" React state and lifecycle features from function components. [Next.js](#nextjs) heavily utilizes hooks for its functionality.',
+  },
+  {
+    id: "nextjs",
+    label: "Next.js",
+    content:
+      "# Next.js\n\nNext.js is a React framework that enables functionality such as server-side rendering and generating static websites. It builds upon [React Hooks](#react-hooks) and provides additional features.",
+  },
+  {
+    id: "typescript",
+    label: "TypeScript",
+    content:
+      "# TypeScript\n\nTypeScript is a typed superset of JavaScript that compiles to plain JavaScript. It works well with [React](#react-hooks) and [Next.js](#nextjs) projects.",
+  },
+  {
+    id: "tailwind",
+    label: "Tailwind CSS",
+    content:
+      "# Tailwind CSS\n\nA utility-first CSS framework packed with classes that can be composed to build any design, directly in your markup. It's commonly used with [React](#react-hooks) and [Next.js](#nextjs) projects.",
+  },
+];
 
 export default function Home() {
-  return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-8 row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="https://nextjs.org/icons/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-sm text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-semibold">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
+  const [nodes, setNodes] = useState<MarkdownNode[]>(initialNodes);
+  const [connections, setConnections] = useState<Connection[]>([]);
+  const [selectedNode, setSelectedNode] = useState<string | null>(null);
+  const [connectingFrom, setConnectingFrom] = useState<string | null>(null);
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="https://nextjs.org/icons/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:min-w-44"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-6 flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+  const handleNodeClick = (nodeId: string) => {
+    if (connectingFrom === null) {
+      setConnectingFrom(nodeId);
+      setSelectedNode(nodeId);
+    } else if (connectingFrom !== nodeId) {
+      // Create new connection
+      const newConnection: Connection = {
+        source: connectingFrom,
+        target: nodeId,
+        id: `${connectingFrom}-${nodeId}`,
+      };
+
+      setConnections((prev) => {
+        // Check if connection already exists
+        const exists = prev.some(
+          (conn) =>
+            (conn.source === connectingFrom && conn.target === nodeId) ||
+            (conn.source === nodeId && conn.target === connectingFrom)
+        );
+        if (exists) return prev;
+        return [...prev, newConnection];
+      });
+
+      setConnectingFrom(null);
+      setSelectedNode(nodeId);
+    } else {
+      setConnectingFrom(null);
+      setSelectedNode(nodeId);
+    }
+  };
+
+  const handleContentChange = (nodeId: string, newContent: string) => {
+    setNodes((prev) =>
+      prev.map((node) =>
+        node.id === nodeId ? { ...node, content: newContent } : node
+      )
+    );
+  };
+
+  const getNodeContent = (nodeId: string) => {
+    return nodes.find((n) => n.id === nodeId)?.content || "";
+  };
+
+  const getParentNode = (nodeId: string) => {
+    const parentConnection = connections.find((conn) => conn.target === nodeId);
+    if (parentConnection) {
+      const parentNode = nodes.find(
+        (node) => node.id === parentConnection.source
+      );
+      return parentNode ? { id: parentNode.id, label: parentNode.label } : null;
+    }
+    return null;
+  };
+
+  const getChildNodes = (nodeId: string) => {
+    return connections
+      .filter((conn) => conn.source === nodeId)
+      .map((conn) => {
+        const childNode = nodes.find((node) => node.id === conn.target);
+        return childNode ? { id: childNode.id, label: childNode.label } : null;
+      })
+      .filter((node): node is { id: string; label: string } => node !== null);
+  };
+
+  return (
+    <div className="flex h-screen bg-black text-white">
+      <div className="flex-1 border-r border-gray-800">
+        <GraphView
+          nodes={nodes}
+          connections={connections as any}
+          onNodeClick={handleNodeClick}
+          selectedNode={selectedNode}
+          connectingFrom={connectingFrom}
+        />
+      </div>
+      <div className="w-1/3 min-w-[400px] max-w-[600px] border-l border-gray-800">
+        <MarkdownViewer
+          content={selectedNode ? getNodeContent(selectedNode) : ""}
+          isConnecting={connectingFrom !== null}
+          onCancelConnection={() => setConnectingFrom(null)}
+          onContentChange={(newContent) =>
+            selectedNode && handleContentChange(selectedNode, newContent)
+          }
+          onNodeLinkClick={handleNodeClick}
+          parentNode={selectedNode ? getParentNode(selectedNode) : null}
+          childNodes={selectedNode ? getChildNodes(selectedNode) : []}
+        />
+      </div>
     </div>
   );
 }
