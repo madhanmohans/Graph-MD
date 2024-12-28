@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Eye, Edit2 } from "lucide-react";
+import ReactMarkdown from "react-markdown";
 
 interface MarkdownViewerProps {
   content: string;
@@ -24,7 +23,7 @@ export function MarkdownViewer({
   parentNode,
   childNodes,
 }: MarkdownViewerProps) {
-  const [isPreview, setIsPreview] = useState(false);
+  const [editingLine, setEditingLine] = useState<number | null>(null);
   const [editContent, setEditContent] = useState(content);
 
   useEffect(() => {
@@ -32,36 +31,78 @@ export function MarkdownViewer({
   }, [content]);
 
   const renderMarkdown = (text: string) => {
-    const contentWithLinks = text.replace(
-      /\[(.*?)\]$$#(.*?)$$/g,
-      (match, label, id) =>
-        `<a href="#" class="text-blue-400 hover:text-blue-300 hover:underline" data-node-id="${id}">${label}</a>`
+    const lines = text.split('\n');
+    const processedText = text.replace(
+      /\[(.*?)\]\(#(.*?)\)/g,
+      (match, label, id) => `[${label}](#${id})`
     );
 
-    return (
-      <div
-        className="prose prose-invert max-w-none"
-        dangerouslySetInnerHTML={{ __html: contentWithLinks }}
-        onClick={(e) => {
-          const target = e.target as HTMLElement;
-          if (target.tagName === "A" && target.dataset.nodeId) {
-            e.preventDefault();
-            onNodeLinkClick(target.dataset.nodeId);
-          }
-        }}
-      />
-    );
-  };
+    return lines.map((line, index) => {
+      if (index === editingLine) {
+        return (
+          <div key={index} className="py-1 h-full">
+            <Textarea
+              value={line}
+              onChange={(e) => {
+                const newLines = [...lines];
+                newLines[index] = e.target.value;
+                if (e.target.value.includes('\n')) {
+                  // Split the content on newlines and update lines array
+                  const splitLines = e.target.value.split('\n');
+                  newLines.splice(index, 1, ...splitLines);
+                } else {
+                  newLines[index] = e.target.value;
+                }
+                setEditContent(newLines.join('\n'));
+              }}
+              onBlur={(e) => {
+                // Only update if content changed
+                if (editContent !== content) {
+                  onContentChange(editContent);
+                }
+                setEditingLine(null);
+              }}
+              className="w-full h-full min-h-[inherit] font-mono bg-transparent border border-gray-700 rounded p-2 m-0.5 focus:ring-1 focus:ring-blue-500 resize-none"
+              autoFocus
+              style={{
+                overflow: 'auto'
+              }}
+            />
+          </div>
+        );
+      }
 
-  const handleBlur = () => {
-    onContentChange(editContent);
-  };
-
-  const handlePreviewToggle = () => {
-    if (!isPreview) {
-      onContentChange(editContent);
-    }
-    setIsPreview(!isPreview);
+      return (
+        <div
+          key={index}
+          onClick={() => setEditingLine(index)}
+          className="cursor-pointer hover:bg-gray-800/30 py-1 rounded transition-colors"
+        >
+          <ReactMarkdown
+            className="prose prose-invert max-w-none"
+            components={{
+              a: ({ href, children }) => {
+                const nodeId = href?.replace('#', '');
+                return (
+                  <button
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      if (nodeId) onNodeLinkClick(nodeId);
+                    }}
+                    className="text-blue-400 hover:text-blue-300 hover:underline"
+                  >
+                    {children}
+                  </button>
+                );
+              }
+            }}
+          >
+            {line}
+          </ReactMarkdown>
+        </div>
+      );
+    });
   };
 
   return (
@@ -72,73 +113,47 @@ export function MarkdownViewer({
             <span className="text-sm text-gray-400">
               Click another note to create a connection
             </span>
-            <Button
-              variant="ghost"
-              size="sm"
+            <button
               onClick={onCancelConnection}
-              className="text-gray-400 hover:text-white"
+              className="text-gray-400 hover:text-white px-3 py-1 text-sm"
             >
               Cancel
-            </Button>
+            </button>
           </div>
         </div>
       )}
-      <div className="flex justify-end p-4 border-b border-gray-800">
-        <Button size="sm" variant="ghost" onClick={handlePreviewToggle}>
-          {isPreview ? (
-            <>
-              <Edit2 className="w-4 h-4 mr-2" />
-              Edit
-            </>
-          ) : (
-            <>
-              <Eye className="w-4 h-4 mr-2" />
-              Preview
-            </>
-          )}
-        </Button>
-      </div>
       <div className="flex-1 p-6 overflow-auto">
         {content ? (
-          isPreview ? (
-            <>
-              {parentNode && (
-                <div className="mb-4">
-                  <span className="text-sm text-gray-400">Parent: </span>
-                  <button
-                    onClick={() => onNodeLinkClick(parentNode.id)}
-                    className="text-blue-400 hover:text-blue-300 hover:underline"
-                  >
-                    {parentNode.label}
-                  </button>
-                </div>
-              )}
-              {renderMarkdown(editContent)}
-              {childNodes.length > 0 && (
-                <div className="mt-4">
-                  <span className="text-sm text-gray-400">Child nodes: </span>
-                  {childNodes.map((node, index) => (
-                    <span key={node.id}>
-                      <button
-                        onClick={() => onNodeLinkClick(node.id)}
-                        className="text-blue-400 hover:text-blue-300 hover:underline"
-                      >
-                        {node.label}
-                      </button>
-                      {index < childNodes.length - 1 && ", "}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </>
-          ) : (
-            <Textarea
-              value={editContent}
-              onChange={(e) => setEditContent(e.target.value)}
-              onBlur={handleBlur}
-              className="min-h-[500px] font-mono bg-gray-900 border-gray-800"
-            />
-          )
+          <>
+            {parentNode && (
+              <div className="mb-4">
+                <span className="text-sm text-gray-400">Parent: </span>
+                <button
+                  onClick={() => onNodeLinkClick(parentNode.id)}
+                  className="text-blue-400 hover:text-blue-300 hover:underline"
+                >
+                  {parentNode.label}
+                </button>
+              </div>
+            )}
+            {renderMarkdown(editContent)}
+            {childNodes.length > 0 && (
+              <div className="mt-4">
+                <span className="text-sm text-gray-400">Child nodes: </span>
+                {childNodes.map((node, index) => (
+                  <span key={node.id}>
+                    <button
+                      onClick={() => onNodeLinkClick(node.id)}
+                      className="text-blue-400 hover:text-blue-300 hover:underline"
+                    >
+                      {node.label}
+                    </button>
+                    {index < childNodes.length - 1 && ", "}
+                  </span>
+                ))}
+              </div>
+            )}
+          </>
         ) : (
           <div className="flex items-center justify-center h-full text-gray-500">
             Select a note to view its content
